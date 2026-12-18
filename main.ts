@@ -116,10 +116,15 @@ function sellAllowed(state: BarsState, symbol: string, emergency: boolean): bool
   return bought === undefined || state.seq - bought >= HOLD_BARS_AFTER_BUY;
 }
 
-/** One buy sized to `slice`, capped by the harness weight limit; null when it is not worth sending. */
+/** Never put more than this share of the cash into one symbol in a single reply. */
+const MAX_SLICE_PCT = 35n;
+
+/** One buy sized to `slice`, capped by 35% of cash and by the harness weight limit; null when not worth sending. */
 function makeBuy(state: BarsState, symbol: string, slice: bigint): OrderInput | null {
   const room = state.weightRoom(symbol);
-  const amount = slice < room ? slice : room;
+  const cashCap = (state.cash * MAX_SLICE_PCT) / 100n;
+  let amount = slice < room ? slice : room;
+  if (amount > cashCap) amount = cashCap;
   const minNotional = BigInt(state.hello.fees.min_notional_quote_units);
   if (amount <= 0n || amount < minNotional) return null;
   lastBoughtSeq.set(symbol, state.seq);
